@@ -1,0 +1,1346 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BREACH IT — Door Breaking Game</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&family=Bebas+Neue&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --green:#00A651;--green-dark:#008a43;--green-light:#33b86e;
+  --black:#1a1a1a;--charcoal:#2d2d2d;--dark:#111;
+  --white:#ffffff;--offwhite:#fafafa;--lightgray:#f0f0f0;--midgray:#999;--bordergray:#e0e0e0;
+  --accent:#00A651;--danger:#e53935;
+  --shadow:0 2px 12px rgba(0,0,0,.1);--shadow-lg:0 8px 32px rgba(0,0,0,.18);
+  --radius:6px;
+}
+html,body{height:100%;overflow:hidden}
+body{
+  background:var(--white);color:var(--black);
+  font-family:'Inter',system-ui,sans-serif;
+  display:flex;align-items:center;justify-content:center;position:relative;
+}
+/* HT-style dot pattern */
+body::before{
+  content:'';position:fixed;inset:0;
+  background-image:radial-gradient(circle,#ccc .8px,transparent .8px);
+  background-size:20px 20px;
+  opacity:.4;pointer-events:none;z-index:0;
+}
+
+#game{position:relative;z-index:1;width:100%;max-width:540px;padding:16px;text-align:center}
+
+/* ========== START SCREEN ========== */
+#start-screen{display:flex;flex-direction:column;align-items:center;gap:24px;padding:40px 20px}
+.logo-mark{
+  width:90px;height:90px;background:var(--green);border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  box-shadow:0 4px 20px rgba(0,166,81,.3);
+  border:4px solid var(--black);
+}
+.logo-mark svg{width:44px;height:44px}
+#start-screen h1{
+  font-family:'Bebas Neue',sans-serif;font-size:clamp(3.5rem,12vw,5.5rem);
+  color:var(--black);letter-spacing:6px;line-height:.9;
+}
+#start-screen h1 span{color:var(--green)}
+.start-divider{width:80px;height:4px;background:var(--green);border-radius:2px}
+#start-screen .subtitle{font-size:.8rem;font-weight:900;color:var(--midgray);letter-spacing:5px;text-transform:uppercase}
+#start-screen .desc{color:#666;font-size:.9rem;max-width:360px;line-height:1.7;font-weight:400}
+.btn-play{
+  font-family:'Inter',sans-serif;font-size:.85rem;font-weight:900;
+  padding:16px 60px;background:var(--green);color:var(--white);
+  border:3px solid var(--black);border-radius:var(--radius);cursor:pointer;
+  text-transform:uppercase;letter-spacing:3px;
+  transition:all .15s;box-shadow:4px 4px 0 var(--black);
+}
+.btn-play:hover{transform:translate(-2px,-2px);box-shadow:6px 6px 0 var(--black)}
+.btn-play:active{transform:translate(2px,2px);box-shadow:2px 2px 0 var(--black)}
+.btn-danger{background:var(--danger)}
+.btn-dark{background:var(--charcoal)}
+
+/* ========== HUD ========== */
+#hud{display:none;margin-bottom:10px}
+.hud-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px}
+.hud-left{text-align:left}
+#level-title{font-family:'Bebas Neue',sans-serif;font-size:1.5rem;color:var(--black);letter-spacing:2px}
+#level-desc{font-size:.72rem;color:var(--midgray);text-align:left;margin-bottom:8px;line-height:1.5;font-weight:400}
+
+/* Timer */
+#timer-wrap{
+  display:flex;align-items:center;gap:6px;
+  padding:8px 16px;background:var(--black);border-radius:var(--radius);
+  border:3px solid var(--black);box-shadow:3px 3px 0 var(--green);
+}
+#timer-wrap .timer-icon{font-size:.8rem;color:var(--midgray)}
+#timer{font-family:'Bebas Neue',sans-serif;font-size:2rem;color:var(--white);min-width:36px;text-align:center;line-height:1}
+#timer.danger{color:var(--danger);animation:pulse-timer .5s infinite}
+@keyframes pulse-timer{0%,100%{opacity:1}50%{opacity:.2}}
+
+/* Damage display */
+#damage-display{font-size:.72rem;font-weight:900;color:var(--black);text-align:left;margin-bottom:6px;letter-spacing:.5px}
+
+/* HP BAR */
+.hp-bar-wrap{
+  width:100%;height:16px;background:var(--lightgray);border-radius:8px;overflow:hidden;
+  position:relative;border:2px solid var(--black);
+}
+.hp-bar{height:100%;background:var(--danger);transition:width .25s ease;border-radius:6px}
+.hp-bar.low{background:var(--green)}
+.hp-bar-text{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:.55rem;font-weight:900;color:var(--black);letter-spacing:.5px}
+
+/* ========== DOOR AREA ========== */
+#door-area{
+  position:relative;width:100%;height:320px;margin-bottom:12px;
+  display:flex;align-items:center;justify-content:center;overflow:hidden;
+  border-radius:var(--radius);
+  background:var(--lightgray);
+  border:3px solid var(--black);
+}
+/* Wall pattern - subtle bricks */
+#door-area::before{
+  content:'';position:absolute;inset:0;
+  background-image:radial-gradient(circle,#bbb .5px,transparent .5px);
+  background-size:16px 16px;
+  opacity:.3;pointer-events:none;
+}
+/* Floor */
+#door-area::after{
+  content:'';position:absolute;bottom:0;left:0;right:0;height:24px;
+  background:var(--charcoal);border-top:3px solid var(--black);
+}
+
+#door-visual{
+  position:relative;width:155px;height:250px;border-radius:4px;
+  transition:all .15s;display:flex;align-items:center;justify-content:center;flex-direction:column;
+  z-index:2;
+}
+#door-visual.shake{animation:door-shake .12s}
+@keyframes door-shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-8px) rotate(-.7deg)}50%{transform:translateX(8px) rotate(.7deg)}75%{transform:translateX(-4px)}}
+
+/* Door frame */
+.door-frame{
+  position:absolute;inset:-8px;border:8px solid var(--charcoal);border-radius:5px;
+  z-index:1;pointer-events:none;
+  box-shadow:0 4px 20px rgba(0,0,0,.25);
+}
+
+/* Door cracks overlay */
+#cracks{position:absolute;inset:0;pointer-events:none;overflow:hidden;border-radius:4px;z-index:3}
+.crack-line{position:absolute;transform-origin:center}
+
+/* Floating damage */
+.float-dmg{
+  position:absolute;font-family:'Bebas Neue',sans-serif;font-size:2.5rem;
+  color:var(--green);pointer-events:none;animation:float-up .8s forwards;
+  text-shadow:0 2px 4px rgba(0,0,0,.3);z-index:10;letter-spacing:1px;
+  -webkit-text-stroke:1px var(--black);
+}
+@keyframes float-up{0%{opacity:1;transform:translateY(0) scale(1)}100%{opacity:0;transform:translateY(-100px) scale(1.5)}}
+
+/* ========== TOOLS GRID ========== */
+#tools{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px}
+.tool-btn{
+  position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;
+  padding:12px 4px 10px;background:var(--white);
+  border:2px solid var(--black);border-radius:var(--radius);
+  cursor:pointer;transition:all .1s;user-select:none;-webkit-user-select:none;
+  box-shadow:3px 3px 0 rgba(0,0,0,.1);
+}
+.tool-btn:hover:not(.disabled){
+  transform:translate(-2px,-2px);
+  box-shadow:5px 5px 0 var(--green);
+  border-color:var(--green);
+}
+.tool-btn:active:not(.disabled){transform:translate(1px,1px);box-shadow:1px 1px 0 var(--green)}
+.tool-btn.disabled{opacity:.2;cursor:not-allowed;filter:grayscale(1)}
+.tool-btn .emoji{font-size:1.7rem;line-height:1}
+.tool-btn .name{font-size:.5rem;color:var(--charcoal);font-weight:900;text-transform:uppercase;letter-spacing:.3px}
+.tool-btn .dmg-label{font-size:.5rem;color:var(--green);font-weight:900;letter-spacing:.5px}
+.tool-badge{
+  position:absolute;top:-6px;right:-6px;
+  background:var(--black);color:var(--white);
+  font-size:.6rem;font-weight:900;width:22px;height:22px;
+  border-radius:50%;display:flex;align-items:center;justify-content:center;
+  border:2px solid var(--white);z-index:2;
+}
+
+/* TRUMP ATTAC SPECIAL */
+.tool-btn.joker{
+  border-color:var(--danger);background:#fff5f5;
+  grid-column: span 1;
+}
+.tool-btn.joker .trump-img{
+  width:40px;height:40px;border-radius:50%;object-fit:cover;
+  border:2px solid var(--danger);
+}
+.tool-btn.joker:not(.disabled):not(.locked):hover{
+  border-color:var(--danger);
+  box-shadow:5px 5px 0 var(--danger);
+}
+.tool-btn.locked{opacity:.1;cursor:not-allowed;border-style:dashed;border-color:var(--midgray)}
+.tool-btn.joker .name{color:var(--danger);font-size:.45rem}
+.tool-btn.joker .dmg-label{color:var(--danger)}
+.tool-btn.joker .tool-badge{background:var(--danger)}
+
+/* ========== WARNING ========== */
+#warning{
+  display:none;font-size:.75rem;font-weight:900;color:var(--danger);
+  padding:10px 16px;background:rgba(229,57,53,.06);
+  border:2px solid var(--danger);border-radius:var(--radius);
+  margin-bottom:10px;animation:pulse-warn 1.2s infinite;letter-spacing:.3px;
+}
+@keyframes pulse-warn{0%,100%{opacity:1}50%{opacity:.4}}
+
+/* ========== OVERLAY SCREENS ========== */
+.overlay{
+  display:none;position:fixed;inset:0;z-index:100;
+  background:rgba(255,255,255,.95);backdrop-filter:blur(12px);
+  flex-direction:column;align-items:center;justify-content:center;gap:24px;padding:20px;
+}
+.overlay.active{display:flex}
+.overlay h2{font-family:'Bebas Neue',sans-serif;font-size:clamp(2.5rem,10vw,4.5rem);letter-spacing:6px;color:var(--black)}
+.overlay p{color:#666;font-size:.95rem;max-width:320px;text-align:center;line-height:1.6}
+.overlay .btn-play{font-size:.85rem;padding:14px 48px}
+#win-screen h2{color:var(--green)}
+#win-screen h2 span{color:var(--black)}
+#lose-screen h2{color:var(--danger)}
+#level-complete-screen h2{color:var(--green)}
+
+/* ========== TRUMP ROCKET ANIMATION ========== */
+#rocket-anim{display:none;position:fixed;inset:0;z-index:200;pointer-events:none;overflow:hidden}
+#rocket-anim.active{display:block}
+
+#rocket-anim .rocket-img{
+  position:absolute;width:200px;bottom:-250px;left:50%;
+  transform:translateX(-50%) rotate(-45deg);z-index:210;
+  filter:drop-shadow(0 0 20px rgba(255,100,0,.6));
+}
+#rocket-anim .rocket-img.flying{animation:rocket-fly 1.2s cubic-bezier(.15,0,.4,1) forwards}
+@keyframes rocket-fly{
+  0%{bottom:-250px;left:50%;transform:translateX(-50%) rotate(-45deg) scale(.8);opacity:1}
+  60%{bottom:38%;left:50%;transform:translateX(-50%) rotate(-20deg) scale(1.1);opacity:1}
+  85%{bottom:42%;left:50%;transform:translateX(-50%) rotate(-10deg) scale(1.2);opacity:1}
+  100%{bottom:40%;left:50%;transform:translateX(-50%) rotate(0deg) scale(1.3);opacity:1}
+}
+
+#rocket-anim .trump-img-fly{
+  position:absolute;width:130px;height:130px;object-fit:contain;
+  bottom:-200px;right:30px;z-index:211;
+  filter:drop-shadow(0 4px 12px rgba(0,0,0,.4));
+}
+#rocket-anim .trump-img-fly.watching{animation:trump-watch .8s cubic-bezier(.2,0,.3,1) forwards}
+@keyframes trump-watch{
+  0%{bottom:-200px;right:30px;transform:scale(.6);opacity:0}
+  60%{bottom:25%;right:30px;transform:scale(1.05);opacity:1}
+  100%{bottom:22%;right:30px;transform:scale(1);opacity:1}
+}
+#rocket-anim .trump-img-fly.reacting{animation:trump-react .3s ease-in-out infinite}
+@keyframes trump-react{
+  0%,100%{transform:scale(1) rotate(0deg)}
+  50%{transform:scale(1.08) rotate(-3deg)}
+}
+
+/* Impact flash */
+#impact-flash{display:none;position:fixed;inset:0;z-index:215;pointer-events:none}
+#impact-flash.active{display:block;animation:impact-flash-anim .6s forwards}
+@keyframes impact-flash-anim{
+  0%{background:rgba(255,200,0,0)}
+  10%{background:rgba(255,255,255,1)}
+  25%{background:rgba(255,200,0,.9)}
+  50%{background:rgba(255,100,0,.6)}
+  100%{background:rgba(0,0,0,0)}
+}
+
+/* Door explosion — only used when door is actually destroyed */
+#door-visual.exploding{animation:door-explode 1s forwards !important}
+@keyframes door-explode{
+  0%{transform:scale(1);opacity:1;filter:brightness(1)}
+  15%{transform:scale(1.15);filter:brightness(4)}
+  30%{transform:scale(1.3) rotate(3deg);opacity:.9;filter:brightness(3)}
+  60%{transform:scale(1.1) rotate(-5deg);opacity:.5;filter:brightness(1.5)}
+  100%{transform:scale(0.1) rotate(30deg) translateY(150px);opacity:0;filter:brightness(0)}
+}
+/* Door impact shake — used when Trump hits but door survives */
+#door-visual.impact{animation:door-impact .6s ease-out forwards !important}
+@keyframes door-impact{
+  0%{transform:scale(1);filter:brightness(3)}
+  30%{transform:scale(1.08) rotate(-2deg);filter:brightness(2)}
+  60%{transform:scale(1.02) rotate(1deg);filter:brightness(1.3)}
+  100%{transform:scale(1) rotate(0deg);filter:brightness(1)}
+}
+
+/* Door fragments */
+.door-fragment{position:fixed;z-index:205;pointer-events:none;border-radius:2px}
+.door-fragment.frag-anim{animation:frag-fly forwards}
+@keyframes frag-fly{
+  0%{opacity:1;transform:translate(0,0) rotate(0deg) scale(1)}
+  100%{opacity:0;transform:translate(var(--fx),var(--fy)) rotate(var(--fr)) scale(0.2)}
+}
+
+/* Explosion particles */
+.explosion-particle{position:fixed;z-index:206;pointer-events:none;border-radius:50%}
+.explosion-particle.ep-anim{animation:ep-burst forwards}
+@keyframes ep-burst{
+  0%{opacity:1;transform:translate(0,0) scale(1)}
+  100%{opacity:0;transform:translate(var(--ex),var(--ey)) scale(0)}
+}
+
+/* Smoke / mushroom cloud */
+.smoke-cloud{position:fixed;z-index:204;pointer-events:none;border-radius:50%;filter:blur(25px)}
+.smoke-cloud.smoke-anim{animation:smoke-expand forwards}
+@keyframes smoke-expand{
+  0%{opacity:.7;transform:scale(0.2)}
+  40%{opacity:.5;transform:scale(1.8)}
+  100%{opacity:0;transform:scale(3.5)}
+}
+
+/* Mushroom cloud stem */
+.mushroom-stem{
+  position:fixed;z-index:203;pointer-events:none;
+  border-radius:10px;filter:blur(8px);
+}
+.mushroom-stem.stem-anim{animation:stem-grow forwards}
+@keyframes stem-grow{
+  0%{opacity:0;transform:scaleY(0);transform-origin:bottom}
+  30%{opacity:.6;transform:scaleY(1);transform-origin:bottom}
+  100%{opacity:0;transform:scaleY(1.5);transform-origin:bottom}
+}
+
+/* Mushroom cloud cap */
+.mushroom-cap{
+  position:fixed;z-index:204;pointer-events:none;
+  border-radius:50%;filter:blur(15px);
+}
+.mushroom-cap.cap-anim{animation:cap-grow forwards}
+@keyframes cap-grow{
+  0%{opacity:0;transform:scale(0)}
+  20%{opacity:.7;transform:scale(.5)}
+  50%{opacity:.5;transform:scale(1.5)}
+  100%{opacity:0;transform:scale(2.5)}
+}
+
+/* Shockwave ring */
+.shockwave{
+  position:fixed;z-index:207;pointer-events:none;
+  border-radius:50%;border:4px solid rgba(255,200,0,.6);
+  background:transparent;
+}
+.shockwave.wave-anim{animation:shockwave-expand forwards}
+@keyframes shockwave-expand{
+  0%{opacity:1;transform:scale(0)}
+  50%{opacity:.4;border-width:2px}
+  100%{opacity:0;transform:scale(4);border-width:0}
+}
+
+/* Screen shake */
+.screen-shake{animation:screen-shake .15s}
+@keyframes screen-shake{0%,100%{transform:translate(0)}25%{transform:translate(-4px,3px)}50%{transform:translate(4px,-3px)}75%{transform:translate(-3px,1px)}}
+
+/* Intense screen shake for explosion */
+.screen-shake-hard{animation:screen-shake-hard .4s ease-out}
+@keyframes screen-shake-hard{
+  0%{transform:translate(0)}
+  10%{transform:translate(-8px,6px)}
+  20%{transform:translate(8px,-6px)}
+  30%{transform:translate(-6px,4px)}
+  40%{transform:translate(6px,-4px)}
+  50%{transform:translate(-4px,3px)}
+  60%{transform:translate(4px,-2px)}
+  70%{transform:translate(-2px,2px)}
+  80%{transform:translate(2px,-1px)}
+  100%{transform:translate(0)}
+}
+
+/* Win confetti */
+.confetti{position:fixed;width:10px;height:10px;border-radius:2px;z-index:150;pointer-events:none;animation:confetti-fall linear forwards}
+@keyframes confetti-fall{0%{transform:translateY(-10vh) rotate(0deg);opacity:1}100%{transform:translateY(110vh) rotate(720deg);opacity:0}}
+
+/* Molotov fire overlay */
+#fire-overlay{display:none;position:absolute;inset:0;pointer-events:none;border-radius:4px;z-index:5}
+#fire-overlay.active{display:block;animation:fire-glow 1s forwards}
+@keyframes fire-glow{0%{box-shadow:inset 0 0 20px rgba(255,100,0,.8)}50%{box-shadow:inset 0 0 60px rgba(255,50,0,.9)}100%{box-shadow:inset 0 0 30px rgba(255,80,0,.5)}}
+
+/* Joker unlock flash */
+#joker-unlock-banner{
+  display:none;position:fixed;bottom:22%;left:50%;transform:translateX(-50%);z-index:90;
+  font-family:'Bebas Neue',sans-serif;font-size:1.4rem;letter-spacing:4px;
+  color:var(--white);background:var(--danger);
+  border:3px solid var(--black);padding:14px 32px;border-radius:var(--radius);
+  animation:joker-pop .5s ease-out;text-align:center;white-space:nowrap;
+  box-shadow:4px 4px 0 var(--black);
+}
+@keyframes joker-pop{0%{transform:translateX(-50%) scale(0);opacity:0}60%{transform:translateX(-50%) scale(1.2);opacity:1}100%{transform:translateX(-50%) scale(1);opacity:1}}
+
+/* ========== LEVEL INDICATOR DOTS ========== */
+.level-dots{display:flex;gap:8px;justify-content:center;margin-bottom:12px}
+.level-dot{
+  width:10px;height:10px;border-radius:50%;
+  background:var(--lightgray);border:2px solid var(--black);
+  transition:all .3s;
+}
+.level-dot.active{background:var(--green);transform:scale(1.3);border-color:var(--green)}
+.level-dot.done{background:var(--green);border-color:var(--green)}
+
+/* Name input */
+.name-input-wrap{width:100%;max-width:300px}
+.name-input{
+  width:100%;padding:14px 20px;font-family:'Inter',sans-serif;font-size:.9rem;font-weight:700;
+  background:var(--white);color:var(--black);
+  border:3px solid var(--black);border-radius:var(--radius);
+  text-align:center;letter-spacing:1px;
+  box-shadow:3px 3px 0 rgba(0,0,0,.1);
+  transition:all .15s;outline:none;
+}
+.name-input:focus{border-color:var(--green);box-shadow:3px 3px 0 var(--green)}
+.name-input::placeholder{color:var(--midgray);font-weight:400}
+
+/* Leaderboard */
+.leaderboard{width:100%;max-width:360px;margin-top:8px;text-align:left}
+.leaderboard h3{
+  font-family:'Bebas Neue',sans-serif;font-size:1.3rem;letter-spacing:3px;
+  color:var(--black);margin-bottom:10px;text-align:center;
+}
+.lb-entry{
+  display:flex;align-items:center;gap:10px;
+  padding:10px 14px;background:var(--white);
+  border:2px solid var(--black);border-radius:var(--radius);
+  margin-bottom:6px;font-size:.8rem;font-weight:700;
+  box-shadow:2px 2px 0 rgba(0,0,0,.08);
+}
+.lb-entry.gold{border-color:var(--green);background:#f0fff4;box-shadow:2px 2px 0 var(--green)}
+.lb-rank{
+  width:28px;height:28px;border-radius:50%;
+  background:var(--black);color:var(--white);
+  display:flex;align-items:center;justify-content:center;
+  font-size:.7rem;font-weight:900;flex-shrink:0;
+}
+.lb-entry.gold .lb-rank{background:var(--green)}
+.lb-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lb-score{color:var(--green);font-size:.85rem;font-weight:900;letter-spacing:1px}
+.lb-empty{color:var(--midgray);font-size:.75rem;text-align:center;padding:12px}
+
+/* Score display in HUD */
+#score-display{
+  font-size:.6rem;font-weight:900;color:var(--green);text-align:right;
+  letter-spacing:.5px;margin-top:2px;
+}
+
+@media(max-width:420px){
+  #tools{grid-template-columns:repeat(4,1fr);gap:5px}
+  .tool-btn{padding:8px 2px}
+  .tool-btn .emoji{font-size:1.3rem}
+  #door-visual{width:125px;height:200px}
+  #door-area{height:260px}
+  #rocket-anim .rocket-img{width:140px}
+  #rocket-anim .trump-img-fly{width:70px;height:70px}
+}
+</style>
+</head>
+<body>
+
+<!-- START SCREEN -->
+<div id="start-screen">
+  <div class="logo-mark">
+    <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <rect x="10" y="4" width="20" height="32" rx="2" stroke="#fff" stroke-width="2.5" fill="none"/>
+      <circle cx="26" cy="20" r="2" fill="#fff"/>
+      <rect x="24" y="22" width="4" height="6" rx="1" fill="#fff" opacity=".6"/>
+      <line x1="7" y1="7" x2="3" y2="3" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>
+      <line x1="33" y1="7" x2="37" y2="3" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>
+      <line x1="7" y1="33" x2="3" y2="37" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>
+      <line x1="33" y1="33" x2="37" y2="37" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>
+    </svg>
+  </div>
+  <h1>BREACH <span>IT</span></h1>
+  <div class="start-divider"></div>
+  <div class="subtitle">DOOR BREAKING GAME</div>
+  <div class="desc">Skoro jako normalni dvere, jen je musis znicit. 4 urovne obtiznosti. 20 vterin na kazdou. Vyber spravnou strategii!</div>
+  <div class="name-input-wrap">
+    <input type="text" id="player-name" placeholder="Zadej sve jmeno..." maxlength="20" class="name-input">
+  </div>
+  <button class="btn-play" onclick="startGame()">SPUSTIT HRU</button>
+</div>
+
+<!-- GAME -->
+<div id="game" style="display:none">
+  <div id="hud">
+    <div class="level-dots" id="level-dots"></div>
+    <div class="hud-top">
+      <div class="hud-left">
+        <div id="level-title">LEVEL 1</div>
+      </div>
+      <div style="text-align:right">
+        <div id="timer-wrap">
+          <span class="timer-icon">&#9201;</span>
+          <div id="timer">20</div>
+        </div>
+        <div id="score-display">SKORE: 0</div>
+      </div>
+    </div>
+    <div id="level-desc"></div>
+    <div id="damage-display">0 / 7</div>
+    <div class="hp-bar-wrap">
+      <div class="hp-bar" id="hp-bar" style="width:100%"></div>
+      <div class="hp-bar-text" id="hp-text">7 / 7</div>
+    </div>
+  </div>
+  <div id="door-area">
+    <div id="door-visual">
+      <div class="door-frame"></div>
+      <div id="cracks"></div>
+      <div id="fire-overlay"></div>
+    </div>
+  </div>
+  <div id="warning"></div>
+  <div id="tools"></div>
+</div>
+
+<!-- LEVEL COMPLETE -->
+<div class="overlay" id="level-complete-screen">
+  <h2>DVERE PREKONANY!</h2>
+  <p id="complete-msg"></p>
+  <button class="btn-play" onclick="nextLevel()">DALSI LEVEL</button>
+</div>
+
+<!-- LOSE SCREEN -->
+<div class="overlay" id="lose-screen">
+  <h2>CAS VYPRSEL!</h2>
+  <p>Dvere odolaly. Zkus to znovu.</p>
+  <button class="btn-play btn-danger" onclick="retryLevel()">ZNOVU</button>
+</div>
+
+<!-- WIN SCREEN -->
+<div class="overlay" id="win-screen">
+  <h2><span>VITEZSTVI!</span></h2>
+  <p id="win-msg">Prekonal jsi vsechny dvere!</p>
+  <div class="leaderboard" id="leaderboard"></div>
+  <button class="btn-play" onclick="location.reload()">HRAT ZNOVU</button>
+</div>
+
+<!-- ROCKET ANIMATION LAYER -->
+<div id="rocket-anim">
+  <img class="rocket-img" src="raketa bez pozadi.png" alt="Raketa">
+  <img class="trump-img-fly" src="trump.png" alt="Trump">
+</div>
+<div id="impact-flash"></div>
+
+<!-- JOKER UNLOCK BANNER -->
+<div id="joker-unlock-banner">TRUMP ATTAC ODEMCEN!</div>
+
+<script>
+// ========================
+// AUDIO (Web Audio API)
+// ========================
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+function playHit(freq=200, dur=0.08) {
+  const o = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  o.connect(g); g.connect(audioCtx.destination);
+  o.type = 'square';
+  o.frequency.value = freq;
+  g.gain.setValueAtTime(0.12, audioCtx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+  o.start(); o.stop(audioCtx.currentTime + dur);
+}
+
+function playSuccess() {
+  [523,659,784,1047].forEach((f,i) => {
+    setTimeout(() => playHit(f, 0.15), i * 100);
+  });
+}
+
+function playFail() {
+  [200,150,100].forEach((f,i) => {
+    setTimeout(() => playHit(f, 0.2), i * 150);
+  });
+}
+
+function playTrumpReveal() {
+  // Dramatic fanfare
+  [440,554,659,880,554,659,880,1100].forEach((f,i) => {
+    setTimeout(() => playHit(f, 0.12), i * 70);
+  });
+}
+
+function playExplosion() {
+  // Deep rumble
+  const o1 = audioCtx.createOscillator();
+  const g1 = audioCtx.createGain();
+  o1.connect(g1); g1.connect(audioCtx.destination);
+  o1.type = 'sawtooth';
+  o1.frequency.setValueAtTime(60, audioCtx.currentTime);
+  o1.frequency.exponentialRampToValueAtTime(15, audioCtx.currentTime + 1.2);
+  g1.gain.setValueAtTime(0.3, audioCtx.currentTime);
+  g1.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 1.5);
+  o1.start(); o1.stop(audioCtx.currentTime + 1.5);
+
+  // White noise burst
+  const bufferSize = audioCtx.sampleRate * 0.8;
+  const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.2));
+  const noise = audioCtx.createBufferSource();
+  noise.buffer = buffer;
+  const gn = audioCtx.createGain();
+  noise.connect(gn); gn.connect(audioCtx.destination);
+  gn.gain.setValueAtTime(0.25, audioCtx.currentTime);
+  gn.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 1);
+  noise.start(); noise.stop(audioCtx.currentTime + 1);
+
+  // Secondary rumble delayed
+  setTimeout(() => {
+    const o2 = audioCtx.createOscillator();
+    const g2 = audioCtx.createGain();
+    o2.connect(g2); g2.connect(audioCtx.destination);
+    o2.type = 'sine';
+    o2.frequency.setValueAtTime(40, audioCtx.currentTime);
+    o2.frequency.exponentialRampToValueAtTime(10, audioCtx.currentTime + 1);
+    g2.gain.setValueAtTime(0.15, audioCtx.currentTime);
+    g2.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 1.2);
+    o2.start(); o2.stop(audioCtx.currentTime + 1.2);
+  }, 300);
+}
+
+// ========================
+// GAME DATA
+// ========================
+const TOOLS = [
+  { id:'punch', emoji:'👊', name:'Pest',       damage:1, maxUses:10 },
+  { id:'kick',  emoji:'🦵', name:'Kopnuti',    damage:2, maxUses:6 },
+  { id:'shoulder',emoji:'💪',name:'Rameno',     damage:3, maxUses:5 },
+  { id:'bat',   emoji:'🏏', name:'Basebolka',   damage:3, maxUses:5 },
+  { id:'crowbar',emoji:'🔧',name:'Pacidlo',    damage:4, maxUses:4 },
+  { id:'molotov',emoji:'🔥',name:'Molotov',    damage:4, maxUses:3 },
+  { id:'ram',   emoji:'🐏', name:'Beranidlo',   damage:6, maxUses:3 },
+  { id:'trump', emoji:'💥', name:'TRUMP ATTAC', damage:20,maxUses:2 },
+];
+
+const LEVELS = [
+  {
+    title: 'LEVEL 1 — Stare dvere',
+    desc: 'Obouchane stare dvere do bytu. Kolem zamku ohlodane. Snadny cil.',
+    hp: 7, requireMolotov: false,
+    doorImage: 'lvl 1 - stare dvere.png', frameColor: '#8a7a60',
+  },
+  {
+    title: 'LEVEL 2 — Novejsi dvere',
+    desc: 'Cistsi dvere s kukátkem, ale bez bezpecnostni tridy. Obycejny zamek.',
+    hp: 14, requireMolotov: false,
+    doorImage: 'lvl 2 - vchodove dvere.png', frameColor: '#7a6a50',
+  },
+  {
+    title: 'LEVEL 3 — Bezpecnostni dvere',
+    desc: 'Moderni bezpecnostni dvere tridy 3. Bez protipozarni ochrany — zkus ohen!',
+    hp: 20, requireMolotov: true,
+    doorImage: 'lvl 3 - bezpecnostni dvere.png', frameColor: '#6a5a40',
+  },
+  {
+    title: 'LEVEL 4 — HT Zelene dvere',
+    desc: 'Maximalni bezpecnost. Protihlukova izolace. Protipozarni ochrana. BOSS FIGHT!',
+    hp: 90, requireMolotov: false,
+    doorImage: 'lvl 4 - ht dvere.png', frameColor: '#1a6a2a',
+  },
+];
+
+// ========================
+// STATE
+// ========================
+let currentLevel = 0;
+let damageDealt = 0;
+let usedMolotov = false;
+let toolUses = {};
+let timerValue = 20;
+let timerInterval = null;
+let gameActive = false;
+let jokerUnlocked = false;
+let trumpAnimPlaying = false;
+let playerName = '';
+let totalScore = 0; // sum of remaining seconds per level
+let levelTimes = []; // remaining time per level
+
+const $ = id => document.getElementById(id);
+
+// ========================
+// LEADERBOARD (localStorage)
+// ========================
+function getLeaderboard() {
+  try {
+    return JSON.parse(localStorage.getItem('breachit_lb') || '[]');
+  } catch { return []; }
+}
+
+function saveToLeaderboard(name, score) {
+  const lb = getLeaderboard();
+  lb.push({ name, score, date: new Date().toISOString().slice(0,10) });
+  lb.sort((a,b) => b.score - a.score);
+  localStorage.setItem('breachit_lb', JSON.stringify(lb.slice(0, 10)));
+}
+
+function renderLeaderboard() {
+  const lb = getLeaderboard();
+  const el = $('leaderboard');
+  if (!lb.length) {
+    el.innerHTML = '<h3>TOP HRÁČI</h3><div class="lb-empty">Zatím žádné záznamy</div>';
+    return;
+  }
+  let html = '<h3>TOP 10 HRÁČŮ</h3>';
+  lb.forEach((entry, i) => {
+    const isGold = i === 0;
+    html += `<div class="lb-entry${isGold ? ' gold' : ''}">
+      <div class="lb-rank">${i + 1}</div>
+      <div class="lb-name">${entry.name}</div>
+      <div class="lb-score">${entry.score} s</div>
+    </div>`;
+  });
+  el.innerHTML = html;
+}
+
+// ========================
+// START
+// ========================
+function startGame() {
+  const nameInput = $('player-name');
+  playerName = nameInput.value.trim() || 'Anonym';
+  totalScore = 0;
+  levelTimes = [];
+
+  $('start-screen').style.display = 'none';
+  $('game').style.display = 'block';
+  currentLevel = 0;
+
+  // Initialize tool uses once for the entire game (persistent)
+  toolUses = {};
+  TOOLS.forEach(t => toolUses[t.id] = t.maxUses);
+
+  loadLevel();
+}
+
+function loadLevel() {
+  const level = LEVELS[currentLevel];
+  damageDealt = 0;
+  usedMolotov = false;
+  jokerUnlocked = false;
+  trumpAnimPlaying = false;
+  timerValue = 20;
+  gameActive = true;
+
+  // Tool uses are NOT reset — they persist across levels
+
+  $('hud').style.display = 'block';
+  $('level-title').textContent = level.title;
+  $('level-desc').textContent = level.desc;
+  $('warning').style.display = 'none';
+  $('warning').textContent = '';
+
+  renderLevelDots();
+  updateDamageDisplay();
+  updateHP();
+  updateScoreDisplay();
+  renderDoor();
+  renderTools();
+  startTimer();
+}
+
+function renderLevelDots() {
+  const dots = $('level-dots');
+  dots.innerHTML = '';
+  for (let i = 0; i < 4; i++) {
+    const d = document.createElement('div');
+    d.className = 'level-dot';
+    if (i < currentLevel) d.classList.add('done');
+    if (i === currentLevel) d.classList.add('active');
+    dots.appendChild(d);
+  }
+}
+
+// ========================
+// DOOR VISUAL
+// ========================
+function renderDoor() {
+  const level = LEVELS[currentLevel];
+  const door = $('door-visual');
+  door.style.background = `url('${level.doorImage}') center/cover no-repeat`;
+  door.style.border = 'none';
+  door.style.boxShadow = '4px 4px 24px rgba(0,0,0,.3)';
+  door.classList.remove('exploding','impact');
+  door.style.filter = '';
+  door.style.transform = '';
+  door.style.opacity = '';
+  $('cracks').innerHTML = '';
+  $('fire-overlay').className = '';
+  $('fire-overlay').style.display = 'none';
+
+  const cracksEl = $('cracks');
+  const fireEl = $('fire-overlay');
+  door.innerHTML = '';
+
+  const frame = document.createElement('div');
+  frame.className = 'door-frame';
+  frame.style.borderColor = level.frameColor;
+
+  door.appendChild(frame);
+  door.appendChild(cracksEl);
+  door.appendChild(fireEl);
+}
+
+function addCrack() {
+  const cracks = $('cracks');
+  const level = LEVELS[currentLevel];
+  const pct = damageDealt / level.hp;
+
+  const crack = document.createElement('div');
+  crack.className = 'crack-line';
+  const x = 10 + Math.random() * 80;
+  const y = 10 + Math.random() * 80;
+  const len = 15 + Math.random() * 40;
+  const angle = Math.random() * 360;
+  const width = 1 + Math.random() * 2;
+  crack.style.cssText = `left:${x}%;top:${y}%;width:${len}px;height:${width}px;transform:rotate(${angle}deg);background:rgba(255,255,255,${0.3+pct*0.5});border-radius:1px;box-shadow:0 0 4px rgba(0,0,0,.5)`;
+  cracks.appendChild(crack);
+
+  const door = $('door-visual');
+  if (pct > 0.4) {
+    door.style.filter = `brightness(${1 - pct * 0.2}) saturate(${1 - pct * 0.15})`;
+  }
+  if (pct > 0.75) {
+    door.style.transform = `rotate(${(Math.random()-0.5)*2}deg)`;
+  }
+}
+
+// ========================
+// TOOLS
+// ========================
+function renderTools() {
+  const grid = $('tools');
+  grid.innerHTML = '';
+  TOOLS.forEach(tool => {
+    const btn = document.createElement('div');
+    btn.className = 'tool-btn';
+    const uses = toolUses[tool.id];
+    const isJoker = tool.id === 'trump';
+
+    if (isJoker) {
+      btn.classList.add('joker');
+      if (currentLevel !== 3 || !jokerUnlocked) {
+        btn.classList.add('locked');
+      }
+    }
+    if (uses <= 0) btn.classList.add('disabled');
+
+    if (isJoker) {
+      btn.innerHTML = `
+        <div class="tool-badge">${uses}</div>
+        <img class="trump-img" src="trump.png" alt="Trump" onerror="this.outerHTML='<div class=emoji>🧔</div>'">
+        <div class="name">${tool.name}</div>
+        <div class="dmg-label">DMG ${tool.damage}</div>
+      `;
+    } else {
+      btn.innerHTML = `
+        <div class="tool-badge">${uses}</div>
+        <div class="emoji">${tool.emoji}</div>
+        <div class="name">${tool.name}</div>
+        <div class="dmg-label">DMG ${tool.damage}</div>
+      `;
+    }
+
+    btn.addEventListener('click', () => useTool(tool));
+    btn.addEventListener('touchstart', (e) => { e.preventDefault(); useTool(tool); }, {passive:false});
+    grid.appendChild(btn);
+  });
+}
+
+function useTool(tool) {
+  if (!gameActive) return;
+  if (trumpAnimPlaying) return;
+  const uses = toolUses[tool.id];
+  if (uses <= 0) return;
+
+  if (tool.id === 'trump') {
+    if (currentLevel !== 3) return;
+    if (!jokerUnlocked) return;
+  }
+
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+
+  toolUses[tool.id]--;
+  damageDealt += tool.damage;
+
+  if (tool.id === 'molotov') {
+    usedMolotov = true;
+    $('fire-overlay').style.display = 'block';
+    $('fire-overlay').className = 'active';
+  }
+
+  playHit(100 + tool.damage * 40, 0.1);
+  shakeDoor();
+  addCrack();
+  showFloatingDamage(tool.damage);
+
+  if (tool.id === 'trump') {
+    trumpAnimPlaying = true;
+    gameActive = false;
+    clearInterval(timerInterval);
+    launchTrumpRocket();
+    return;
+  }
+
+  updateDamageDisplay();
+  updateHP();
+  renderTools();
+  checkLevelComplete();
+}
+
+function shakeDoor() {
+  const door = $('door-visual');
+  door.classList.remove('shake');
+  void door.offsetWidth;
+  door.classList.add('shake');
+  const game = $('game');
+  game.classList.remove('screen-shake');
+  void game.offsetWidth;
+  game.classList.add('screen-shake');
+}
+
+function showFloatingDamage(dmg) {
+  const area = $('door-area');
+  const el = document.createElement('div');
+  el.className = 'float-dmg';
+  el.textContent = `+${dmg}`;
+  el.style.left = (25 + Math.random() * 50) + '%';
+  el.style.top = (15 + Math.random() * 45) + '%';
+  area.appendChild(el);
+  setTimeout(() => el.remove(), 800);
+}
+
+// ========================
+// HUD updates
+// ========================
+function updateDamageDisplay() {
+  const level = LEVELS[currentLevel];
+  $('damage-display').textContent = `SKODA: ${damageDealt} / ${level.hp}`;
+}
+
+function updateHP() {
+  const level = LEVELS[currentLevel];
+  const remaining = Math.max(0, level.hp - damageDealt);
+  const pct = (remaining / level.hp) * 100;
+  $('hp-bar').style.width = pct + '%';
+  $('hp-text').textContent = `${remaining} / ${level.hp}`;
+  const bar = $('hp-bar');
+  bar.classList.remove('low');
+  if (pct < 30) bar.classList.add('low');
+}
+
+function updateScoreDisplay() {
+  $('score-display').textContent = `SKORE: ${totalScore} s`;
+}
+
+// ========================
+// TIMER
+// ========================
+function startTimer() {
+  clearInterval(timerInterval);
+  timerValue = 20;
+  $('timer').textContent = '20';
+  $('timer').classList.remove('danger');
+
+  timerInterval = setInterval(() => {
+    if (!gameActive) return;
+    timerValue--;
+    $('timer').textContent = timerValue;
+
+    if (timerValue <= 5) {
+      $('timer').classList.add('danger');
+
+      if (currentLevel === 3 && !jokerUnlocked && timerValue === 5) {
+        jokerUnlocked = true;
+        renderTools();
+        showJokerUnlockBanner();
+        playTrumpReveal();
+      }
+    }
+
+    if (timerValue <= 0) {
+      gameActive = false;
+      clearInterval(timerInterval);
+      playFail();
+      $('lose-screen').classList.add('active');
+    }
+  }, 1000);
+}
+
+function showJokerUnlockBanner() {
+  const banner = $('joker-unlock-banner');
+  banner.style.display = 'block';
+  setTimeout(() => banner.style.display = 'none', 2500);
+}
+
+// ========================
+// LEVEL CHECK
+// ========================
+function checkLevelComplete() {
+  const level = LEVELS[currentLevel];
+
+  if (damageDealt >= level.hp) {
+    if (level.requireMolotov && !usedMolotov) {
+      $('warning').textContent = 'Dvere odolávají — potrebujes ohen! Pouzij Molotov!';
+      $('warning').style.display = 'block';
+      damageDealt = level.hp;
+      updateDamageDisplay();
+      updateHP();
+      return;
+    }
+
+    gameActive = false;
+    clearInterval(timerInterval);
+
+    const timeUsed = 20 - timerValue;
+    const timeRemaining = timerValue;
+    totalScore += timeRemaining;
+    levelTimes.push(timeRemaining);
+    updateScoreDisplay();
+
+    playSuccess();
+
+    if (currentLevel === 3) {
+      setTimeout(() => {
+        saveToLeaderboard(playerName, totalScore);
+        $('win-msg').textContent = `${playerName}, prekonal jsi vsechny dvere! Celkove skore: ${totalScore} s`;
+        renderLeaderboard();
+        $('win-screen').classList.add('active');
+        spawnConfetti();
+      }, 600);
+    } else {
+      $('complete-msg').textContent = `Level ${currentLevel + 1} splnen za ${timeUsed} vterin! (+${timeRemaining} s ke skore)`;
+      $('level-complete-screen').classList.add('active');
+    }
+  }
+}
+
+// ========================
+// TRUMP ROCKET ANIMATION (5+ seconds)
+// ========================
+function launchTrumpRocket() {
+  const rocketLayer = $('rocket-anim');
+  const flash = $('impact-flash');
+  rocketLayer.classList.add('active');
+
+  const rocketEl = rocketLayer.querySelector('.rocket-img');
+  const trumpEl = rocketLayer.querySelector('.trump-img-fly');
+  rocketEl.classList.remove('flying');
+  trumpEl.classList.remove('watching','reacting');
+  void rocketEl.offsetWidth;
+
+  // Phase 0: Trump appears on the side watching (immediately)
+  trumpEl.classList.add('watching');
+  playTrumpReveal();
+
+  // Phase 1: Rocket launches (0.5s delay) — rocket flies toward door
+  setTimeout(() => {
+    rocketEl.classList.add('flying');
+  }, 500);
+
+  // Phase 2: Impact (1.7s) — flash, explosion, door explodes
+  setTimeout(() => {
+    // Trump starts reacting excitedly
+    trumpEl.classList.remove('watching');
+    trumpEl.style.bottom = '22%';
+    trumpEl.style.right = '30px';
+    trumpEl.style.opacity = '1';
+    trumpEl.classList.add('reacting');
+
+    // Flash
+    flash.classList.remove('active');
+    void flash.offsetWidth;
+    flash.classList.add('active');
+
+    // Explosion sound
+    playExplosion();
+
+    // Hard screen shake
+    const game = $('game');
+    game.classList.remove('screen-shake-hard');
+    void game.offsetWidth;
+    game.classList.add('screen-shake-hard');
+
+    // Door explodes or impacts based on whether we've done enough damage
+    const door = $('door-visual');
+    const willWin = damageDealt >= LEVELS[currentLevel].hp;
+    if (willWin) {
+      door.classList.add('exploding');
+      spawnDoorFragments();
+    } else {
+      door.classList.add('impact');
+    }
+    spawnExplosionParticles();
+
+    // Hide rocket after impact
+    setTimeout(() => {
+      rocketEl.style.opacity = '0';
+    }, 200);
+
+  }, 1700);
+
+  // Phase 3: Mushroom cloud (2.3s)
+  setTimeout(() => {
+    spawnMushroomCloud();
+    spawnShockwave();
+  }, 2300);
+
+  // Phase 4: Secondary explosions (3s)
+  setTimeout(() => {
+    spawnExplosionParticles();
+    spawnSmokeClouds();
+    playExplosion();
+  }, 3000);
+
+  // Phase 5: More smoke (4s)
+  setTimeout(() => {
+    spawnSmokeClouds();
+    spawnSmokeClouds();
+  }, 4000);
+
+  // Phase 6: Clear and show win (6s)
+  setTimeout(() => {
+    rocketLayer.classList.remove('active');
+    rocketEl.classList.remove('flying');
+    trumpEl.classList.remove('watching','reacting');
+    rocketEl.style.opacity = '';
+    trumpEl.style.opacity = '';
+    trumpEl.style.bottom = '';
+    trumpEl.style.right = '';
+    flash.classList.remove('active');
+
+    // Update damage display
+    updateDamageDisplay();
+    updateHP();
+
+    // Check if won
+    if (damageDealt >= LEVELS[currentLevel].hp) {
+      const timeRemaining = timerValue;
+      totalScore += timeRemaining;
+      levelTimes.push(timeRemaining);
+      saveToLeaderboard(playerName, totalScore);
+      $('win-msg').textContent = `${playerName}, prekonal jsi vsechny dvere! Celkove skore: ${totalScore} s`;
+      renderLeaderboard();
+      playSuccess();
+      $('win-screen').classList.add('active');
+      spawnConfetti();
+    } else {
+      // Not enough damage — restore door and continue game
+      trumpAnimPlaying = false;
+      gameActive = true;
+      renderDoor(); // restore door visual after explosion
+      startTimer();
+      renderTools();
+      // Re-apply cracks based on current damage
+      const lvl = LEVELS[currentLevel];
+      const pct = damageDealt / lvl.hp;
+      for (let i = 0; i < Math.floor(pct * 10); i++) addCrack();
+    }
+  }, 6000);
+}
+
+// ========================
+// VISUAL EFFECTS
+// ========================
+function spawnMushroomCloud() {
+  const doorRect = $('door-visual').getBoundingClientRect();
+  const cx = doorRect.left + doorRect.width / 2;
+  const cy = doorRect.top + doorRect.height / 2;
+
+  // Stem
+  const stem = document.createElement('div');
+  stem.className = 'mushroom-stem';
+  const stemW = 40;
+  const stemH = 180;
+  stem.style.cssText = `
+    left:${cx - stemW/2}px;top:${cy - stemH/2}px;
+    width:${stemW}px;height:${stemH}px;
+    background:linear-gradient(180deg,rgba(255,150,50,.7),rgba(180,80,20,.5),rgba(100,50,10,.3));
+  `;
+  stem.classList.add('stem-anim');
+  stem.style.animationDuration = '3s';
+  document.body.appendChild(stem);
+  setTimeout(() => stem.remove(), 4000);
+
+  // Cap (big orange/red cloud on top)
+  const cap = document.createElement('div');
+  cap.className = 'mushroom-cap';
+  const capSize = 200;
+  cap.style.cssText = `
+    left:${cx - capSize/2}px;top:${cy - stemH/2 - capSize/3}px;
+    width:${capSize}px;height:${capSize * 0.7}px;
+    background:radial-gradient(ellipse,rgba(255,200,50,.8),rgba(255,100,0,.6),rgba(200,50,0,.3),transparent);
+  `;
+  cap.classList.add('cap-anim');
+  cap.style.animationDuration = '3.5s';
+  document.body.appendChild(cap);
+  setTimeout(() => cap.remove(), 4500);
+
+  // Secondary smaller clouds
+  for (let i = 0; i < 4; i++) {
+    const c2 = document.createElement('div');
+    c2.className = 'mushroom-cap';
+    const s2 = 80 + Math.random() * 60;
+    c2.style.cssText = `
+      left:${cx - s2/2 + (Math.random()-0.5)*120}px;
+      top:${cy - stemH/2 - s2/3 + (Math.random()-0.5)*60}px;
+      width:${s2}px;height:${s2 * 0.7}px;
+      background:radial-gradient(ellipse,rgba(255,180,50,.6),rgba(255,80,0,.4),transparent);
+    `;
+    c2.classList.add('cap-anim');
+    c2.style.animationDuration = (2.5 + Math.random()) + 's';
+    c2.style.animationDelay = (0.2 + Math.random() * 0.5) + 's';
+    document.body.appendChild(c2);
+    setTimeout(() => c2.remove(), 4500);
+  }
+}
+
+function spawnShockwave() {
+  const doorRect = $('door-visual').getBoundingClientRect();
+  const cx = doorRect.left + doorRect.width / 2;
+  const cy = doorRect.top + doorRect.height / 2;
+
+  for (let i = 0; i < 3; i++) {
+    const wave = document.createElement('div');
+    wave.className = 'shockwave';
+    const size = 80;
+    wave.style.cssText = `
+      left:${cx - size/2}px;top:${cy - size/2}px;
+      width:${size}px;height:${size}px;
+    `;
+    wave.classList.add('wave-anim');
+    wave.style.animationDuration = (0.8 + i * 0.3) + 's';
+    wave.style.animationDelay = (i * 0.15) + 's';
+    document.body.appendChild(wave);
+    setTimeout(() => wave.remove(), 2500);
+  }
+}
+
+function spawnDoorFragments() {
+  const doorRect = $('door-visual').getBoundingClientRect();
+  const cx = doorRect.left + doorRect.width / 2;
+  const cy = doorRect.top + doorRect.height / 2;
+  const lvlColors = [
+    ['#8b6914','#a67c3d','#5a3e0e','#c4a060'],
+    ['#8a6a40','#b08050','#6b5030','#c4a070'],
+    ['#a67c3d','#c49a5a','#8b6914','#d4b070'],
+    ['#2e8b3a','#1b5e20','#3aaa48','#4caf50','#0d3b0f'],
+  ];
+  const colors = lvlColors[currentLevel] || lvlColors[0];
+
+  for (let i = 0; i < 25; i++) {
+    const frag = document.createElement('div');
+    frag.className = 'door-fragment';
+    const size = 8 + Math.random() * 30;
+    const angle = Math.random() * Math.PI * 2;
+    const dist = 180 + Math.random() * 400;
+    const fx = Math.cos(angle) * dist;
+    const fy = Math.sin(angle) * dist - 120;
+    const fr = (Math.random() - 0.5) * 900;
+
+    frag.style.cssText = `
+      left:${cx - size/2 + (Math.random()-0.5)*80}px;
+      top:${cy - size/2 + (Math.random()-0.5)*100}px;
+      width:${size}px;height:${size}px;
+      background:${colors[Math.floor(Math.random()*colors.length)]};
+      --fx:${fx}px;--fy:${fy}px;--fr:${fr}deg;
+    `;
+    frag.classList.add('frag-anim');
+    frag.style.animationDuration = (0.6 + Math.random() * 1) + 's';
+    document.body.appendChild(frag);
+    setTimeout(() => frag.remove(), 2000);
+  }
+}
+
+function spawnExplosionParticles() {
+  const doorRect = $('door-visual').getBoundingClientRect();
+  const cx = doorRect.left + doorRect.width / 2;
+  const cy = doorRect.top + doorRect.height / 2;
+  const colors = ['#ff6f00','#ffc107','#e53935','#ff8f00','#ffeb3b','#fff','#ff5722'];
+
+  for (let i = 0; i < 35; i++) {
+    const p = document.createElement('div');
+    p.className = 'explosion-particle';
+    const size = 4 + Math.random() * 14;
+    const angle = Math.random() * Math.PI * 2;
+    const dist = 100 + Math.random() * 300;
+    const ex = Math.cos(angle) * dist;
+    const ey = Math.sin(angle) * dist;
+
+    p.style.cssText = `
+      left:${cx - size/2}px;top:${cy - size/2}px;
+      width:${size}px;height:${size}px;
+      background:${colors[Math.floor(Math.random()*colors.length)]};
+      --ex:${ex}px;--ey:${ey}px;
+    `;
+    p.classList.add('ep-anim');
+    p.style.animationDuration = (0.3 + Math.random() * 0.6) + 's';
+    document.body.appendChild(p);
+    setTimeout(() => p.remove(), 1200);
+  }
+}
+
+function spawnSmokeClouds() {
+  const doorRect = $('door-visual').getBoundingClientRect();
+  const cx = doorRect.left + doorRect.width / 2;
+  const cy = doorRect.top + doorRect.height / 2;
+
+  for (let i = 0; i < 8; i++) {
+    const s = document.createElement('div');
+    s.className = 'smoke-cloud';
+    const size = 70 + Math.random() * 100;
+    s.style.cssText = `
+      left:${cx - size/2 + (Math.random()-0.5)*140}px;
+      top:${cy - size/2 + (Math.random()-0.5)*80}px;
+      width:${size}px;height:${size}px;
+      background:rgba(${60+Math.random()*50},${40+Math.random()*30},${20+Math.random()*20},.5);
+    `;
+    s.classList.add('smoke-anim');
+    s.style.animationDuration = (1.5 + Math.random() * 1.5) + 's';
+    s.style.animationDelay = (Math.random() * 0.3) + 's';
+    document.body.appendChild(s);
+    setTimeout(() => s.remove(), 3500);
+  }
+}
+
+// ========================
+// NAVIGATION
+// ========================
+function nextLevel() {
+  $('level-complete-screen').classList.remove('active');
+  currentLevel++;
+  loadLevel();
+}
+
+function retryLevel() {
+  $('lose-screen').classList.remove('active');
+  loadLevel();
+}
+
+// ========================
+// CONFETTI
+// ========================
+function spawnConfetti() {
+  const colors = ['#00A651','#1b5e20','#ffc107','#e53935','#fff','#333','#ff5722','#2196f3'];
+  for (let i = 0; i < 100; i++) {
+    setTimeout(() => {
+      const c = document.createElement('div');
+      c.className = 'confetti';
+      c.style.left = Math.random() * 100 + 'vw';
+      c.style.background = colors[Math.floor(Math.random() * colors.length)];
+      c.style.width = (6 + Math.random() * 10) + 'px';
+      c.style.height = (6 + Math.random() * 10) + 'px';
+      c.style.animationDuration = (2 + Math.random() * 3) + 's';
+      document.body.appendChild(c);
+      setTimeout(() => c.remove(), 5000);
+    }, i * 25);
+  }
+}
+</script>
+</body>
+</html>
